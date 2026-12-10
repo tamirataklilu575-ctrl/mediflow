@@ -1,0 +1,23 @@
+MediFlow - ቀላል የአሰራር መመሪያ
+================================
+
+1. ዚፑን Extract አድርግ፣ ከዚያ "mediflow" ፎልደሩን በ VS Code ክፈት (File > Open Folder).
+
+2. backend/.env ፋይልን ክፈት።
+   "PASTE_YOUR_ATLAS_CONNECTION_STRING_HERE" የሚለውን በ Atlas connection string ተካ።
+   በውስጡ <db_password> ካለ በእውነተኛ password ተካ። Save (Ctrl+S).
+
+3. VS Code ውስጥ Terminal ክፈት (Terminal > New Terminal) እና እነዚህን አንድ በአንድ አሂድ:
+
+   cd backend
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload
+
+   (Mac/Linux ከሆነ: source .venv/bin/activate)
+
+4. Browser ላይ ክፈት: http://localhost:8000/health
+   "database": "connected" ካየህ ተሳክቷል!
+
+5. Error ካየህ ሙሉውን የ error መልእክት ላክልኝ።
