@@ -4,3 +4,7 @@ beanie>=1.26,<2
 motor
 pydantic-settings
 dnspython
+email-validator
+python-multipart
+pyjwt
+bcrypt
