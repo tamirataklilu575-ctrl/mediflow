@@ -4,7 +4,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core import database
-from app.routers import appointments, auth, patients, users
+from app.routers import (
+    appointments,
+    auth,
+    medical_records,
+    patients,
+    prescriptions,
+    users,
+)
 
 
 @asynccontextmanager
@@ -14,7 +21,7 @@ async def lifespan(app: FastAPI):
     await database.close_db()
 
 
-app = FastAPI(title="MediFlow API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="MediFlow API", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -26,7 +33,10 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(patients.router)
 app.include_router(appointments.router)
+app.include_router(medical_records.router)
+app.include_router(prescriptions.router)
 
 
 @app.get("/health")
