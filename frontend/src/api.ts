@@ -136,3 +136,148 @@ export function setAppointmentStatus(
     body: JSON.stringify({ status }),
   })
 }
+
+export type MedicalRecord = {
+  id: string
+  patient_id: string
+  doctor_email: string
+  appointment_id: string | null
+  chief_complaint: string
+  diagnosis: string
+  treatment_notes: string | null
+  blood_pressure: string | null
+  temperature_c: number | null
+  weight_kg: number | null
+  created_at: string
+}
+
+export type RecordInput = {
+  patient_id: string
+  chief_complaint: string
+  diagnosis: string
+  treatment_notes: string | null
+  blood_pressure: string | null
+  temperature_c: number | null
+  weight_kg: number | null
+}
+
+export function getPatientRecords(token: string, patientId: string): Promise<MedicalRecord[]> {
+  return request<MedicalRecord[]>(`/records/patient/${encodeURIComponent(patientId)}`, token)
+}
+
+export function createRecord(token: string, data: RecordInput): Promise<MedicalRecord> {
+  return request<MedicalRecord>('/records', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export type PrescriptionItem = {
+  medication_name: string
+  dosage: string
+  frequency: string
+  duration_days: number
+  instructions: string | null
+}
+
+export type Prescription = {
+  id: string
+  patient_id: string
+  doctor_email: string
+  record_id: string
+  items: PrescriptionItem[]
+  status: 'active' | 'cancelled'
+  created_at: string
+}
+
+export function getPatientPrescriptions(token: string, patientId: string): Promise<Prescription[]> {
+  return request<Prescription[]>(`/prescriptions/patient/${encodeURIComponent(patientId)}`, token)
+}
+
+export function createPrescription(
+  token: string,
+  data: { patient_id: string; record_id: string; items: PrescriptionItem[] },
+): Promise<Prescription> {
+  return request<Prescription>('/prescriptions', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function cancelPrescription(token: string, id: string): Promise<Prescription> {
+  return request<Prescription>(`/prescriptions/${id}/cancel`, token, { method: 'PATCH' })
+}
+
+export type PaymentMethod = 'cash' | 'mobile_money' | 'card' | 'bank_transfer'
+
+export type InvoiceItem = {
+  description: string
+  quantity: number
+  unit_price: number
+}
+
+export type Payment = {
+  amount: number
+  method: PaymentMethod
+  received_by: string
+  paid_at: string
+}
+
+export type Invoice = {
+  id: string
+  invoice_number: string
+  patient_id: string
+  items: InvoiceItem[]
+  total: number
+  paid_amount: number
+  balance: number
+  status: 'unpaid' | 'partial' | 'paid' | 'cancelled'
+  payments: Payment[]
+  created_at: string
+}
+
+export function getPatientInvoices(token: string, patientId: string): Promise<Invoice[]> {
+  return request<Invoice[]>(`/billing/invoices/patient/${encodeURIComponent(patientId)}`, token)
+}
+
+export function createInvoice(
+  token: string,
+  data: { patient_id: string; items: InvoiceItem[] },
+): Promise<Invoice> {
+  return request<Invoice>('/billing/invoices', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function addPayment(
+  token: string,
+  invoiceNumber: string,
+  data: { amount: number; method: PaymentMethod },
+): Promise<Invoice> {
+  return request<Invoice>(`/billing/invoices/${invoiceNumber}/payments`, token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function cancelInvoice(token: string, invoiceNumber: string): Promise<Invoice> {
+  return request<Invoice>(`/billing/invoices/${invoiceNumber}/cancel`, token, {
+    method: 'PATCH',
+  })
+}
+
+export type DailySummary = {
+  day: string
+  patients_registered: number
+  appointments: Record<string, number>
+  invoices_created: number
+  total_billed: number
+  payments_received: number
+  payments_by_method: Record<string, number>
+  outstanding_balance: number
+}
+
+export function getDailySummary(token: string, day: string): Promise<DailySummary> {
+  return request<DailySummary>(`/reports/daily?day=${day}`, token)
+}

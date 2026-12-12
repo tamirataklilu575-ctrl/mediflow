@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import Login from './pages/Login'
 import Patients from './pages/Patients'
 import Appointments from './pages/Appointments'
+import Records from './pages/Records'
+import Billing from './pages/Billing'
+import Reports from './pages/Reports'
 import { getMe } from './api'
 import type { User } from './api'
 
-type Page = 'patients' | 'appointments'
+type Page = 'patients' | 'appointments' | 'records' | 'billing' | 'reports'
 
 export default function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -42,9 +45,16 @@ export default function App() {
     return <p className="p-8 text-gray-500">Loading...</p>
   }
 
+  const canSeeRecords = user.role === 'doctor' || user.role === 'admin'
+  const canSeeBilling = user.role === 'admin' || user.role === 'receptionist'
+  const canSeeReports = user.role === 'admin'
+
   const tabs: { id: Page; label: string }[] = [
     { id: 'patients', label: 'Patients' },
     { id: 'appointments', label: 'Appointments' },
+    ...(canSeeRecords ? [{ id: 'records' as Page, label: 'Medical records' }] : []),
+    ...(canSeeBilling ? [{ id: 'billing' as Page, label: 'Billing' }] : []),
+    ...(canSeeReports ? [{ id: 'reports' as Page, label: 'Reports' }] : []),
   ]
 
   return (
@@ -67,12 +77,12 @@ export default function App() {
             </button>
           </div>
         </div>
-        <nav className="flex gap-1 px-6">
+        <nav className="flex gap-1 overflow-x-auto px-6">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setPage(t.id)}
-              className={`border-b-2 px-4 py-2 text-sm font-medium ${
+              className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
                 page === t.id
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -87,6 +97,9 @@ export default function App() {
       <main className="p-6">
         {page === 'patients' && <Patients token={token} user={user} />}
         {page === 'appointments' && <Appointments token={token} user={user} />}
+        {page === 'records' && canSeeRecords && <Records token={token} user={user} />}
+        {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
+        {page === 'reports' && canSeeReports && <Reports token={token} />}
       </main>
     </div>
   )
