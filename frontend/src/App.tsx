@@ -6,10 +6,18 @@ import Records from './pages/Records'
 import Billing from './pages/Billing'
 import Reports from './pages/Reports'
 import Users from './pages/Users'
+import Audit from './pages/Audit'
 import { getMe } from './api'
 import type { User } from './api'
 
-type Page = 'patients' | 'appointments' | 'records' | 'billing' | 'reports' | 'users'
+type Page =
+  | 'patients'
+  | 'appointments'
+  | 'records'
+  | 'billing'
+  | 'reports'
+  | 'users'
+  | 'audit'
 
 export default function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -57,6 +65,7 @@ export default function App() {
     ...(canSeeBilling ? [{ id: 'billing' as Page, label: 'Billing' }] : []),
     ...(isAdmin ? [{ id: 'reports' as Page, label: 'Reports' }] : []),
     ...(isAdmin ? [{ id: 'users' as Page, label: 'Staff' }] : []),
+    ...(isAdmin ? [{ id: 'audit' as Page, label: 'Audit log' }] : []),
   ]
 
   return (
@@ -103,6 +112,7 @@ export default function App() {
         {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
         {page === 'reports' && isAdmin && <Reports token={token} />}
         {page === 'users' && isAdmin && <Users token={token} user={user} />}
+        {page === 'audit' && isAdmin && <Audit token={token} />}
       </main>
     </div>
   )

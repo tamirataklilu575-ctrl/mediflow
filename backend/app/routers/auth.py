@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
+from app.core.audit import audit
 from app.core.security import create_access_token, hash_password, verify_password
 from app.deps import get_current_user
 from app.models.user import Role, User
@@ -37,13 +38,16 @@ async def setup_first_admin(data: UserCreate):
 @router.post("/login", response_model=Token)
 async def login(form: OAuth2PasswordRequestForm = Depends()):
     # In the form, "username" means the email.
-    user = await User.find_one(User.email == form.username.lower())
+    email = form.username.lower()
+    user = await User.find_one(User.email == email)
     if (
         not user
         or not user.is_active
         or not verify_password(form.password, user.hashed_password)
     ):
+        await audit(email, "login_failed")
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    await audit(user.email, "login_success")
     return Token(access_token=create_access_token(user.email, user.role.value))
 
 

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.audit import audit
 from app.deps import require_roles
 from app.models.appointment import Appointment, AppointmentStatus
 from app.models.medical_record import MedicalRecord
@@ -69,16 +70,18 @@ async def create_record(data: RecordCreate, user: User = Depends(CAN_WRITE)):
         appointment.status = AppointmentStatus.completed
         await appointment.save()
 
+    await audit(user.email, "record_created", "medical_record", str(record.id), patient.patient_id)
     return to_out(record)
 
 
 @router.get("/patient/{patient_id}", response_model=list[RecordOut])
-async def patient_history(patient_id: str, _user: User = Depends(CAN_READ)):
+async def patient_history(patient_id: str, user: User = Depends(CAN_READ)):
     records = (
         await MedicalRecord.find(MedicalRecord.patient_id == patient_id.upper())
         .sort("-created_at")
         .to_list()
     )
+    await audit(user.email, "records_viewed", "patient", patient_id.upper())
     return [to_out(r) for r in records]
 
 
@@ -96,4 +99,5 @@ async def update_record(
         setattr(record, field, value)
     record.updated_at = datetime.now(timezone.utc)
     await record.save()
+    await audit(user.email, "record_updated", "medical_record", str(record.id), record.patient_id)
     return to_out(record)

@@ -306,3 +306,23 @@ export function setUserActive(token: string, id: string, isActive: boolean): Pro
     body: JSON.stringify({ is_active: isActive }),
   })
 }
+
+export type AuditEntry = {
+  id: string
+  user_email: string
+  action: string
+  target_type: string | null
+  target_id: string | null
+  detail: string | null
+  created_at: string
+}
+
+export function listAuditLogs(
+  token: string,
+  filters: { action: string; email: string; skip: number },
+): Promise<AuditEntry[]> {
+  const params = new URLSearchParams({ skip: String(filters.skip), limit: '50' })
+  if (filters.action) params.set('action', filters.action)
+  if (filters.email.trim()) params.set('user_email', filters.email.trim())
+  return request<AuditEntry[]>(`/audit?${params.toString()}`, token)
+}

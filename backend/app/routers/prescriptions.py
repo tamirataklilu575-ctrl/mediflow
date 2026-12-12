@@ -1,6 +1,7 @@
 from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.audit import audit
 from app.deps import require_roles
 from app.models.medical_record import MedicalRecord
 from app.models.patient import Patient
@@ -49,16 +50,20 @@ async def create_prescription(data: PrescriptionCreate, user: User = Depends(CAN
         items=[PrescriptionItem(**item.model_dump()) for item in data.items],
     )
     await prescription.insert()
+    await audit(
+        user.email, "prescription_created", "prescription", str(prescription.id), patient.patient_id
+    )
     return to_out(prescription)
 
 
 @router.get("/patient/{patient_id}", response_model=list[PrescriptionOut])
-async def patient_prescriptions(patient_id: str, _user: User = Depends(CAN_READ)):
+async def patient_prescriptions(patient_id: str, user: User = Depends(CAN_READ)):
     items = (
         await Prescription.find(Prescription.patient_id == patient_id.upper())
         .sort("-created_at")
         .to_list()
     )
+    await audit(user.email, "prescriptions_viewed", "patient", patient_id.upper())
     return [to_out(p) for p in items]
 
 
@@ -76,4 +81,11 @@ async def cancel_prescription(
 
     prescription.status = PrescriptionStatus.cancelled
     await prescription.save()
+    await audit(
+        user.email,
+        "prescription_cancelled",
+        "prescription",
+        str(prescription.id),
+        prescription.patient_id,
+    )
     return to_out(prescription)
