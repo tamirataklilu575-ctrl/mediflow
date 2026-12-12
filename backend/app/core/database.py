@@ -3,6 +3,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.core.config import settings
 from app.models.appointment import Appointment
+from app.models.invoice import Invoice
 from app.models.medical_record import MedicalRecord
 from app.models.patient import Patient
 from app.models.prescription import Prescription
@@ -16,7 +17,14 @@ async def init_db() -> None:
     client = AsyncIOMotorClient(settings.mongodb_url)
     await init_beanie(
         database=client[settings.mongodb_db_name],
-        document_models=[User, Patient, Appointment, MedicalRecord, Prescription],
+        document_models=[
+            User,
+            Patient,
+            Appointment,
+            MedicalRecord,
+            Prescription,
+            Invoice,
+        ],
     )
 
 
