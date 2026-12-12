@@ -92,3 +92,47 @@ export function createPatient(token: string, data: PatientInput): Promise<Patien
     body: JSON.stringify(data),
   })
 }
+
+export type Appointment = {
+  id: string
+  patient_id: string
+  doctor_email: string
+  start_time: string
+  end_time: string
+  reason: string | null
+  status: 'scheduled' | 'completed' | 'cancelled'
+}
+
+export type AppointmentInput = {
+  patient_id: string
+  doctor_email: string
+  start_time: string
+  duration_minutes: number
+  reason: string | null
+}
+
+export function listDoctors(token: string): Promise<User[]> {
+  return request<User[]>('/users/doctors', token)
+}
+
+export function listAppointments(token: string, day: string): Promise<Appointment[]> {
+  return request<Appointment[]>(`/appointments?day=${day}`, token)
+}
+
+export function bookAppointment(token: string, data: AppointmentInput): Promise<Appointment> {
+  return request<Appointment>('/appointments', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function setAppointmentStatus(
+  token: string,
+  id: string,
+  status: 'completed' | 'cancelled',
+): Promise<Appointment> {
+  return request<Appointment>(`/appointments/${id}/status`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}

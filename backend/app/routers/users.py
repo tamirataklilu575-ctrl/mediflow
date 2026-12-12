@@ -30,3 +30,12 @@ async def create_staff(
 async def list_staff(_admin: User = Depends(require_roles(Role.admin))):
     users = await User.find_all().to_list()
     return [to_out(u) for u in users]
+
+
+@router.get("/doctors", response_model=list[UserOut])
+async def list_doctors(
+    _user: User = Depends(require_roles(Role.admin, Role.receptionist)),
+):
+    """Admin and receptionist: active doctors, for booking appointments."""
+    doctors = await User.find(User.role == Role.doctor, User.is_active == True).to_list()  # noqa: E712
+    return [to_out(d) for d in doctors]
