@@ -1,4 +1,6 @@
+from beanie import PydanticObjectId
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from app.core.security import hash_password
 from app.deps import require_roles
@@ -7,6 +9,10 @@ from app.routers.auth import to_out
 from app.schemas.user import StaffCreate, UserOut
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+class ActiveUpdate(BaseModel):
+    is_active: bool
 
 
 @router.post("", response_model=UserOut, status_code=201)
@@ -39,3 +45,20 @@ async def list_doctors(
     """Admin and receptionist: active doctors, for booking appointments."""
     doctors = await User.find(User.role == Role.doctor, User.is_active == True).to_list()  # noqa: E712
     return [to_out(d) for d in doctors]
+
+
+@router.patch("/{user_id}/active", response_model=UserOut)
+async def set_active(
+    user_id: PydanticObjectId,
+    data: ActiveUpdate,
+    admin: User = Depends(require_roles(Role.admin)),
+):
+    """Admin only: block or unblock a staff member."""
+    user = await User.get(user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="You cannot block your own account")
+    user.is_active = data.is_active
+    await user.save()
+    return to_out(user)

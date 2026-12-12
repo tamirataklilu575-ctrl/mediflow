@@ -5,10 +5,11 @@ import Appointments from './pages/Appointments'
 import Records from './pages/Records'
 import Billing from './pages/Billing'
 import Reports from './pages/Reports'
+import Users from './pages/Users'
 import { getMe } from './api'
 import type { User } from './api'
 
-type Page = 'patients' | 'appointments' | 'records' | 'billing' | 'reports'
+type Page = 'patients' | 'appointments' | 'records' | 'billing' | 'reports' | 'users'
 
 export default function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -45,16 +46,17 @@ export default function App() {
     return <p className="p-8 text-gray-500">Loading...</p>
   }
 
-  const canSeeRecords = user.role === 'doctor' || user.role === 'admin'
-  const canSeeBilling = user.role === 'admin' || user.role === 'receptionist'
-  const canSeeReports = user.role === 'admin'
+  const isAdmin = user.role === 'admin'
+  const canSeeRecords = user.role === 'doctor' || isAdmin
+  const canSeeBilling = isAdmin || user.role === 'receptionist'
 
   const tabs: { id: Page; label: string }[] = [
     { id: 'patients', label: 'Patients' },
     { id: 'appointments', label: 'Appointments' },
     ...(canSeeRecords ? [{ id: 'records' as Page, label: 'Medical records' }] : []),
     ...(canSeeBilling ? [{ id: 'billing' as Page, label: 'Billing' }] : []),
-    ...(canSeeReports ? [{ id: 'reports' as Page, label: 'Reports' }] : []),
+    ...(isAdmin ? [{ id: 'reports' as Page, label: 'Reports' }] : []),
+    ...(isAdmin ? [{ id: 'users' as Page, label: 'Staff' }] : []),
   ]
 
   return (
@@ -99,7 +101,8 @@ export default function App() {
         {page === 'appointments' && <Appointments token={token} user={user} />}
         {page === 'records' && canSeeRecords && <Records token={token} user={user} />}
         {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
-        {page === 'reports' && canSeeReports && <Reports token={token} />}
+        {page === 'reports' && isAdmin && <Reports token={token} />}
+        {page === 'users' && isAdmin && <Users token={token} user={user} />}
       </main>
     </div>
   )

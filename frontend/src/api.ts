@@ -281,3 +281,28 @@ export type DailySummary = {
 export function getDailySummary(token: string, day: string): Promise<DailySummary> {
   return request<DailySummary>(`/reports/daily?day=${day}`, token)
 }
+
+export type StaffInput = {
+  email: string
+  full_name: string
+  password: string
+  role: 'admin' | 'doctor' | 'receptionist'
+}
+
+export function listUsers(token: string): Promise<User[]> {
+  return request<User[]>('/users', token)
+}
+
+export function createUser(token: string, data: StaffInput): Promise<User> {
+  return request<User>('/users', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function setUserActive(token: string, id: string, isActive: boolean): Promise<User> {
+  return request<User>(`/users/${id}/active`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_active: isActive }),
+  })
+}
