@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { addPayment, cancelInvoice, createInvoice, getPatientInvoices } from '../api'
 import type { Invoice, PaymentMethod, User } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string; user: User }
 
@@ -46,6 +47,7 @@ function PaymentForm({ token, invoice, onDone }: PaymentFormProps) {
     setSaving(true)
     try {
       await addPayment(token, invoice.invoice_number, { amount: Number(amount), method })
+      showToast('Payment saved')
       onDone()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -165,6 +167,7 @@ export default function Billing({ token, user }: Props) {
         })),
       })
       setRows([emptyRow()])
+      showToast('Invoice created')
       setShowForm(false)
       setRefresh((x) => x + 1)
     } catch (err) {
@@ -178,6 +181,7 @@ export default function Billing({ token, user }: Props) {
     if (!window.confirm(`Cancel invoice ${invoiceNumber}?`)) return
     try {
       await cancelInvoice(token, invoiceNumber)
+      showToast('Invoice cancelled')
       setRefresh((x) => x + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')

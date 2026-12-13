@@ -8,6 +8,7 @@ import {
   getPatientRecords,
 } from '../api'
 import type { MedicalRecord, Prescription, User } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string; user: User }
 
@@ -53,6 +54,7 @@ function PrescribeForm({ token, patientId, recordId, onDone }: PrescribeProps) {
           },
         ],
       })
+      showToast('Prescription saved')
       onDone()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -206,6 +208,7 @@ export default function Records({ token, user }: Props) {
       setBp('')
       setTemp('')
       setWeight('')
+      showToast('Medical record saved')
       setShowForm(false)
       setRefresh((r) => r + 1)
     } catch (err) {
@@ -219,6 +222,7 @@ export default function Records({ token, user }: Props) {
     if (!window.confirm('Cancel this prescription?')) return
     try {
       await cancelPrescription(token, id)
+      showToast('Prescription cancelled')
       setRefresh((r) => r + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')

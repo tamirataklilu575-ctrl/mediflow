@@ -1,1 +1,312 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Public Sans", "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #10302f;
+
+  --color-blue-50: #eef8f6;
+  --color-blue-100: #d5efea;
+  --color-blue-200: #aee0d8;
+  --color-blue-300: #7acbc0;
+  --color-blue-400: #44afa3;
+  --color-blue-500: #1f9487;
+  --color-blue-600: #0f7a70;
+  --color-blue-700: #0b6159;
+  --color-blue-800: #0a4e48;
+  --color-blue-900: #083f3b;
+
+  --color-gray-50: #f6f8f8;
+  --color-gray-100: #eef2f1;
+  --color-gray-200: #e1e8e6;
+  --color-gray-300: #cbd5d3;
+  --color-gray-400: #94a3a1;
+  --color-gray-500: #5b6b69;
+  --color-gray-600: #475553;
+  --color-gray-700: #33403f;
+  --color-gray-800: #1f2b2a;
+  --color-gray-900: #111a19;
+}
+
+body {
+  background: var(--color-gray-100);
+  color: var(--color-gray-800);
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+.shadow {
+  box-shadow:
+    0 0 0 1px rgb(16 48 47 / 0.08),
+    0 1px 2px rgb(16 48 47 / 0.05);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue-500);
+  outline-offset: 2px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 3px rgb(31 148 135 / 0.2);
+}
+
+/* ---------- Shiny primary buttons ---------- */
+
+button.bg-blue-600 {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(135deg, var(--color-blue-600), var(--color-blue-800));
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+
+button.bg-blue-600:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: 0 8px 18px rgb(15 122 112 / 0.35);
+}
+
+button.bg-blue-600:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* A band of light that sweeps across the button */
+button.bg-blue-600::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+button.bg-blue-600:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 0.7s ease;
+}
+
+button.bg-green-600 {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+button.bg-green-600:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgb(22 163 74 / 0.3);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ---------- Page change ---------- */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-in 0.35s ease-out both;
+}
+
+/* ---------- Report cards ---------- */
+
+.lift {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 12px 28px rgb(16 48 47 / 0.14),
+    0 0 0 1px rgb(16 48 47 / 0.08);
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    90deg,
+    var(--color-gray-200) 25%,
+    var(--color-gray-100) 50%,
+    var(--color-gray-200) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* ---------- Login page ---------- */
+
+@keyframes aurora-move {
+  from {
+    background-position: 0% 0%, 100% 0%, 50% 100%, 0 0;
+  }
+  to {
+    background-position: 100% 100%, 0% 100%, 50% 0%, 0 0;
+  }
+}
+
+.aurora {
+  background:
+    radial-gradient(60% 50% at 20% 20%, rgb(31 148 135 / 0.55), transparent 70%),
+    radial-gradient(50% 45% at 85% 30%, rgb(68 175 163 / 0.35), transparent 70%),
+    radial-gradient(60% 60% at 50% 100%, rgb(11 97 89 / 0.8), transparent 70%),
+    var(--color-ink);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 100% 100%;
+  animation: aurora-move 14s ease-in-out infinite alternate;
+}
+
+/* Soft light that follows the mouse (position is set from JavaScript) */
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    380px circle at var(--mx, 30%) var(--my, 30%),
+    rgb(255 255 255 / 0.12),
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ecg-draw {
+  stroke-dasharray: 1;
+  animation: draw-line 1.8s ease-out both;
+}
+
+@keyframes text-sweep {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0% 0;
+  }
+}
+
+.text-shine {
+  background: linear-gradient(100deg, #ffffff 30%, var(--color-blue-200) 50%, #ffffff 70%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-sweep 6s ease-in-out infinite;
+}
+
+/* ---------- People who prefer less motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ecg-draw,
+  .aurora,
+  .skeleton,
+  .text-shine,
+  .page-enter,
+  .animate-pulse {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Toast messages ---------- */
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toast-in {
+  animation: toast-in 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none !important;
+  }
+}
+
+/* ---------- Tables become cards on phones ---------- */
+
+@media (max-width: 640px) {
+  main table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  main table,
+  main table tbody,
+  main table tr {
+    display: block;
+    width: 100%;
+  }
+
+  main table tbody tr {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-gray-200);
+  }
+
+  main table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  main table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 0;
+    text-align: right;
+    white-space: normal;
+  }
+
+  main table td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-weight: 500;
+    color: var(--color-gray-500);
+    text-align: left;
+  }
+}

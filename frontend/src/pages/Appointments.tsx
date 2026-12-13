@@ -7,6 +7,7 @@ import {
   setAppointmentStatus,
 } from '../api'
 import type { Appointment, User } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string; user: User }
 
@@ -91,6 +92,7 @@ export default function Appointments({ token, user }: Props) {
       setReason('')
       setDay(startTime.slice(0, 10))
       setStartTime('')
+      showToast('Appointment booked')
       setRefresh((r) => r + 1)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Something went wrong')
@@ -103,6 +105,7 @@ export default function Appointments({ token, user }: Props) {
     if (status === 'cancelled' && !window.confirm('Cancel this appointment?')) return
     try {
       await setAppointmentStatus(token, id, status)
+      showToast(status === 'completed' ? 'Appointment completed' : 'Appointment cancelled')
       setRefresh((r) => r + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
@@ -264,7 +267,7 @@ export default function Appointments({ token, user }: Props) {
             {!loading && items.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center text-gray-500">
-                  No appointments on this day
+                  No appointments on this day. Pick another date, or book one.
                 </td>
               </tr>
             )}

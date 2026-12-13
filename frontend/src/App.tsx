@@ -7,6 +7,9 @@ import Billing from './pages/Billing'
 import Reports from './pages/Reports'
 import Users from './pages/Users'
 import Audit from './pages/Audit'
+import Logo from './components/Logo'
+import ToastHost from './components/ToastHost'
+import { labelTables } from './tableLabels'
 import { getMe } from './api'
 import type { User } from './api'
 
@@ -25,6 +28,7 @@ export default function App() {
   )
   const [user, setUser] = useState<User | null>(null)
   const [page, setPage] = useState<Page>('patients')
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!token) return
@@ -36,6 +40,17 @@ export default function App() {
       })
   }, [token])
 
+  // Keeps the phone layout of tables up to date whenever a page changes
+  useEffect(() => {
+    if (!user) return
+    const main = document.querySelector('main')
+    if (!main) return
+    labelTables(main)
+    const observer = new MutationObserver(() => labelTables(main))
+    observer.observe(main, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [user])
+
   function handleLoggedIn(newToken: string) {
     localStorage.setItem('token', newToken)
     setToken(newToken)
@@ -46,12 +61,24 @@ export default function App() {
     setToken(null)
     setUser(null)
     setPage('patients')
+    setMenuOpen(false)
+  }
+
+  function go(next: Page) {
+    setPage(next)
+    setMenuOpen(false)
   }
 
   if (!token) return <Login onLoggedIn={handleLoggedIn} />
 
   if (!user) {
-    return <p className="p-8 text-gray-500">Loading...</p>
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ink">
+        <div className="animate-pulse">
+          <Logo light />
+        </div>
+      </div>
+    )
   }
 
   const isAdmin = user.role === 'admin'
@@ -69,51 +96,87 @@ export default function App() {
   ]
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-white shadow">
-        <div className="flex items-center justify-between px-6 py-4">
-          <h1 className="text-xl font-bold text-blue-600">MediFlow</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-700">
-              {user.full_name}{' '}
-              <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-                {user.role}
-              </span>
-            </span>
-            <button
-              onClick={logout}
-              className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50"
-            >
-              Logout
-            </button>
-          </div>
+    <div className="min-h-screen lg:pl-60">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-ink px-4 py-3 text-white lg:hidden">
+        <Logo light />
+        <button
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          className="rounded p-2 hover:bg-white/10"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </header>
+
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-ink text-white transition-transform duration-200 lg:translate-x-0 ${
+          menuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="px-5 py-5">
+          <Logo light />
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-6">
+
+        <nav className="flex-1 overflow-y-auto py-2" aria-label="Main menu">
           {tabs.map((t) => (
             <button
               key={t.id}
-              onClick={() => setPage(t.id)}
-              className={`whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium ${
+              onClick={() => go(t.id)}
+              aria-current={page === t.id ? 'page' : undefined}
+              className={`block w-full border-l-4 px-5 py-3 text-left text-sm font-medium transition-colors ${
                 page === t.id
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
+                  ? 'border-blue-300 bg-gradient-to-r from-white/20 to-transparent text-white'
+                  : 'border-transparent text-white/70 hover:bg-white/5 hover:text-white'
               }`}
             >
               {t.label}
             </button>
           ))}
         </nav>
-      </header>
 
-      <main className="p-6">
-        {page === 'patients' && <Patients token={token} user={user} />}
-        {page === 'appointments' && <Appointments token={token} user={user} />}
-        {page === 'records' && canSeeRecords && <Records token={token} user={user} />}
-        {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
-        {page === 'reports' && isAdmin && <Reports token={token} />}
-        {page === 'users' && isAdmin && <Users token={token} user={user} />}
-        {page === 'audit' && isAdmin && <Audit token={token} />}
+        <div className="border-t border-white/10 p-4">
+          <p className="truncate text-sm font-medium">{user.full_name}</p>
+          <p className="mb-3 text-xs capitalize text-white/60">{user.role}</p>
+          <button
+            onClick={logout}
+            className="w-full rounded-md border border-white/25 px-3 py-2 text-sm hover:bg-white/10"
+          >
+            Log out
+          </button>
+        </div>
+      </aside>
+
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+        <div key={page} className="page-enter">
+          {page === 'patients' && <Patients token={token} user={user} />}
+          {page === 'appointments' && <Appointments token={token} user={user} />}
+          {page === 'records' && canSeeRecords && <Records token={token} user={user} />}
+          {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
+          {page === 'reports' && isAdmin && <Reports token={token} />}
+          {page === 'users' && isAdmin && <Users token={token} user={user} />}
+          {page === 'audit' && isAdmin && <Audit token={token} />}
+        </div>
       </main>
+
+      <ToastHost />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listAuditLogs } from '../api'
 import type { AuditEntry } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string }
 

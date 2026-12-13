@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createUser, listUsers, setUserActive } from '../api'
 import type { StaffInput, User } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string; user: User }
 
@@ -57,6 +58,7 @@ export default function Users({ token, user }: Props) {
         full_name: form.full_name.trim(),
       })
       setForm(emptyForm)
+      showToast('Account created')
       setShowForm(false)
       setRefresh((r) => r + 1)
     } catch (err) {
@@ -71,6 +73,7 @@ export default function Users({ token, user }: Props) {
     if (!window.confirm(`${action} ${target.full_name}?`)) return
     try {
       await setUserActive(token, target.id, !target.is_active)
+      showToast(target.is_active ? 'Staff blocked' : 'Staff unblocked')
       setRefresh((r) => r + 1)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')

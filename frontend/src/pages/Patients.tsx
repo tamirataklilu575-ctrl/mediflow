@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createPatient, listPatients } from '../api'
 import type { Patient, PatientInput, User } from '../api'
+import { showToast } from '../toast'
 
 type Props = { token: string; user: User }
 
@@ -72,6 +73,7 @@ export default function Patients({ token, user }: Props) {
       })
       setForm(emptyForm)
       setShowForm(false)
+      showToast('Patient registered')
       setRefresh((r) => r + 1)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Something went wrong')
@@ -218,7 +220,7 @@ export default function Patients({ token, user }: Props) {
             {!loading && patients.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
-                  No patients found
+                  {query ? 'No patients match your search.' : 'No patients yet. Register the first one with "+ Register patient".'}
                 </td>
               </tr>
             )}
