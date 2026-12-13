@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { login } from '../api'
 import Logo from '../components/Logo'
-import { showToast } from '../toast'
 
 type Props = { onLoggedIn: (token: string) => void }
 

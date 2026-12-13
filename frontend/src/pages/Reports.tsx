@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { getDailySummary } from '../api'
 import type { DailySummary } from '../api'
-import { showToast } from '../toast'
 
 type Props = { token: string }
 
