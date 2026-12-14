@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from tests.conftest import DOCTOR_EMAIL, SETUP_TOKEN, create_staff
+from tests.conftest import DOCTOR_EMAIL, create_staff
 def future(days, hour, minute=0):
     d = datetime.now() + timedelta(days=days)
     return d.replace(hour=hour, minute=minute, second=0, microsecond=0).isoformat()
