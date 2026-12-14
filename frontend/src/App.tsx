@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import Login from './pages/Login'
 import Patients from './pages/Patients'
 import Appointments from './pages/Appointments'
+import Schedules from './pages/Schedules'
+import Waiting from './pages/Waiting'
 import Records from './pages/Records'
 import Billing from './pages/Billing'
 import Reports from './pages/Reports'
@@ -16,6 +18,8 @@ import type { User } from './api'
 type Page =
   | 'patients'
   | 'appointments'
+  | 'schedules'
+  | 'waiting'
   | 'records'
   | 'billing'
   | 'reports'
@@ -82,12 +86,18 @@ export default function App() {
   }
 
   const isAdmin = user.role === 'admin'
-  const canSeeRecords = user.role === 'doctor' || isAdmin
-  const canSeeBilling = isAdmin || user.role === 'receptionist'
+  const isDoctor = user.role === 'doctor'
+  const isReception = user.role === 'receptionist'
+  const canSeeRecords = isDoctor || isAdmin
+  const canSeeBilling = isAdmin || isReception
+  const canSeeSchedules = isAdmin || isDoctor
+  const canSeeWaiting = isAdmin || isReception
 
   const tabs: { id: Page; label: string }[] = [
     { id: 'patients', label: 'Patients' },
     { id: 'appointments', label: 'Appointments' },
+    ...(canSeeSchedules ? [{ id: 'schedules' as Page, label: 'Schedules' }] : []),
+    ...(canSeeWaiting ? [{ id: 'waiting' as Page, label: 'Waiting list' }] : []),
     ...(canSeeRecords ? [{ id: 'records' as Page, label: 'Medical records' }] : []),
     ...(canSeeBilling ? [{ id: 'billing' as Page, label: 'Billing' }] : []),
     ...(isAdmin ? [{ id: 'reports' as Page, label: 'Reports' }] : []),
@@ -168,6 +178,8 @@ export default function App() {
         <div key={page} className="page-enter">
           {page === 'patients' && <Patients token={token} user={user} />}
           {page === 'appointments' && <Appointments token={token} user={user} />}
+          {page === 'schedules' && canSeeSchedules && <Schedules token={token} user={user} />}
+          {page === 'waiting' && canSeeWaiting && <Waiting token={token} />}
           {page === 'records' && canSeeRecords && <Records token={token} user={user} />}
           {page === 'billing' && canSeeBilling && <Billing token={token} user={user} />}
           {page === 'reports' && isAdmin && <Reports token={token} />}

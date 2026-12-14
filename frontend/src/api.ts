@@ -100,7 +100,7 @@ export type Appointment = {
   start_time: string
   end_time: string
   reason: string | null
-  status: 'scheduled' | 'completed' | 'cancelled'
+    status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
 }
 
 export type AppointmentInput = {
@@ -129,7 +129,7 @@ export function bookAppointment(token: string, data: AppointmentInput): Promise<
 export function setAppointmentStatus(
   token: string,
   id: string,
-  status: 'completed' | 'cancelled',
+  status: 'completed' | 'cancelled' | 'no_show',
 ): Promise<Appointment> {
   return request<Appointment>(`/appointments/${id}/status`, token, {
     method: 'PATCH',
@@ -417,4 +417,98 @@ export type Visit = {
 
 export function getVisits(token: string, patientId: string): Promise<Visit[]> {
   return request<Visit[]>(`/patients/${encodeURIComponent(patientId)}/visits`, token)
+}
+
+export type Slot = { start: string; end: string }
+
+export type WorkingBlock = { weekday: number; start: string; end: string }
+
+export type Schedule = {
+  doctor_email: string
+  slot_minutes: number
+  blocks: WorkingBlock[]
+  updated_by: string | null
+  updated_at: string | null
+}
+
+export function getSchedule(token: string, doctorEmail: string): Promise<Schedule> {
+  return request<Schedule>(`/doctors/${encodeURIComponent(doctorEmail)}/schedule`, token)
+}
+
+export function saveSchedule(
+  token: string,
+  doctorEmail: string,
+  data: { slot_minutes: number; blocks: WorkingBlock[] },
+): Promise<Schedule> {
+  return request<Schedule>(`/doctors/${encodeURIComponent(doctorEmail)}/schedule`, token, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  })
+}
+
+export function getSlots(token: string, doctorEmail: string, day: string): Promise<Slot[]> {
+  return request<Slot[]>(
+    `/doctors/${encodeURIComponent(doctorEmail)}/slots?day=${day}`,
+    token,
+  )
+}
+
+export function listAppointmentsRange(
+  token: string,
+  day: string,
+  days: number,
+): Promise<Appointment[]> {
+  return request<Appointment[]>(`/appointments?day=${day}&days=${days}`, token)
+}
+
+export function rescheduleAppointment(
+  token: string,
+  id: string,
+  startTime: string,
+  minutes: number,
+): Promise<Appointment> {
+  return request<Appointment>(`/appointments/${id}/reschedule`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ start_time: startTime, duration_minutes: minutes }),
+  })
+}
+
+export type WaitingEntry = {
+  id: string
+  patient_id: string
+  doctor_email: string | null
+  preferred_date: string | null
+  note: string | null
+  status: 'waiting' | 'booked' | 'cancelled'
+  created_at: string
+}
+
+export function listWaiting(token: string, status: string): Promise<WaitingEntry[]> {
+  return request<WaitingEntry[]>(`/waiting-list?status=${status}`, token)
+}
+
+export function addWaiting(
+  token: string,
+  data: {
+    patient_id: string
+    doctor_email: string | null
+    preferred_date: string | null
+    note: string | null
+  },
+): Promise<WaitingEntry> {
+  return request<WaitingEntry>('/waiting-list', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function setWaitingStatus(
+  token: string,
+  id: string,
+  status: 'booked' | 'cancelled',
+): Promise<WaitingEntry> {
+  return request<WaitingEntry>(`/waiting-list/${id}/status`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
 }
