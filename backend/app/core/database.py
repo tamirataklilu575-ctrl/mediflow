@@ -4,12 +4,14 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from app.core.config import settings
 from app.models.appointment import Appointment
 from app.models.audit_log import AuditLog
+from app.models.doctor_schedule import DoctorSchedule
 from app.models.invoice import Invoice
 from app.models.medical_history import MedicalHistory
 from app.models.medical_record import MedicalRecord
 from app.models.patient import Patient
 from app.models.prescription import Prescription
 from app.models.user import User
+from app.models.waiting_entry import WaitingEntry
 
 client: AsyncIOMotorClient | None = None
 
@@ -23,6 +25,8 @@ async def init_db() -> None:
             User,
             Patient,
             Appointment,
+            DoctorSchedule,
+            WaitingEntry,
             MedicalRecord,
             MedicalHistory,
             Prescription,

@@ -13,6 +13,11 @@ class AppointmentCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=200)
 
 
+class RescheduleIn(BaseModel):
+    start_time: datetime
+    duration_minutes: int | None = Field(default=None, ge=5, le=240)
+
+
 class StatusUpdate(BaseModel):
     status: AppointmentStatus
 

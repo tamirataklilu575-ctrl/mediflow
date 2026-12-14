@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 
-from tests.conftest import DOCTOR_EMAIL
+import pytest
 
-
+from tests.conftest import DOCTOR_EMAIL, SETUP_TOKEN, create_staff
 def future(days, hour, minute=0):
     d = datetime.now() + timedelta(days=days)
     return d.replace(hour=hour, minute=minute, second=0, microsecond=0).isoformat()
@@ -267,3 +267,101 @@ def test_visits_hide_medical_content_from_receptionist(client, doctor, reception
     doctor_kinds = {v["kind"] for v in client.get(url, headers=doctor).json()}
     assert "record" not in receptionist_kinds
     assert "record" in doctor_kinds
+    
+
+# ---------- Schedules, slots, rescheduling, no-show, waiting list ----------
+
+@pytest.fixture(scope="session")
+def doctor2(client, admin):
+    return create_staff(client, admin, "doctor2@test.com", "Second Doctor", "doctor")
+
+
+def next_weekday(weekday: int, hour: int, minute: int = 0) -> datetime:
+    """The next date (at least 3 days ahead) that falls on the given weekday (0 = Monday)."""
+    d = datetime.now() + timedelta(days=3)
+    while d.weekday() != weekday:
+        d += timedelta(days=1)
+    return d.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+
+def test_schedule_slots_and_rescheduling(client, admin, receptionist, doctor2, patient_id):
+    url = "/doctors/doctor2@test.com/schedule"
+    schedule = {"slot_minutes": 30, "blocks": [{"weekday": 0, "start": "09:00", "end": "12:00"}]}
+
+    assert client.put(url, headers=receptionist, json=schedule).status_code == 403
+    # a doctor can edit only their own schedule
+    other = client.put("/doctors/doctor@test.com/schedule", headers=doctor2, json=schedule)
+    assert other.status_code == 403
+    assert client.put(url, headers=admin, json=schedule).status_code == 200
+
+    overlap = {
+        "slot_minutes": 30,
+        "blocks": [
+            {"weekday": 0, "start": "09:00", "end": "12:00"},
+            {"weekday": 0, "start": "11:00", "end": "13:00"},
+        ],
+    }
+    assert client.put(url, headers=admin, json=overlap).status_code == 422
+
+    monday = next_weekday(0, 9)
+    slots_url = f"/doctors/doctor2@test.com/slots?day={monday.date().isoformat()}"
+    assert len(client.get(slots_url, headers=receptionist).json()) == 6  # 09:00 to 11:30
+
+    base = {"patient_id": patient_id, "doctor_email": "doctor2@test.com", "duration_minutes": 30}
+    afternoon = {**base, "start_time": next_weekday(0, 14).isoformat()}
+    tuesday = {**base, "start_time": next_weekday(1, 9).isoformat()}
+    assert client.post("/appointments", headers=receptionist, json=afternoon).status_code == 400
+    assert client.post("/appointments", headers=receptionist, json=tuesday).status_code == 400
+
+    res = client.post(
+        "/appointments", headers=receptionist, json={**base, "start_time": monday.isoformat()}
+    )
+    assert res.status_code == 201
+    appointment_id = res.json()["id"]
+    assert len(client.get(slots_url, headers=receptionist).json()) == 5  # one slot is taken
+
+    move = f"/appointments/{appointment_id}/reschedule"
+    new_time = next_weekday(0, 10).isoformat()
+    assert client.patch(move, headers=doctor2, json={"start_time": new_time}).status_code == 403
+    res = client.patch(move, headers=receptionist, json={"start_time": new_time})
+    assert res.status_code == 200
+    assert res.json()["start_time"].startswith(new_time[:16])
+    late = {"start_time": next_weekday(0, 15).isoformat()}
+    assert client.patch(move, headers=receptionist, json=late).status_code == 400
+
+
+def test_complete_and_no_show_rules(client, receptionist, doctor2, patient_id):
+    body = {
+        "patient_id": patient_id,
+        "doctor_email": "doctor2@test.com",
+        "start_time": next_weekday(0, 11).isoformat(),
+        "duration_minutes": 30,
+    }
+    res = client.post("/appointments", headers=receptionist, json=body)
+    assert res.status_code == 201
+    url = f"/appointments/{res.json()['id']}/status"
+
+    # a receptionist cannot complete an appointment
+    assert client.patch(url, headers=receptionist, json={"status": "completed"}).status_code == 403
+    res = client.patch(url, headers=doctor2, json={"status": "no_show"})
+    assert res.status_code == 200
+    assert res.json()["status"] == "no_show"
+    # a closed appointment cannot be changed again
+    assert client.patch(url, headers=doctor2, json={"status": "cancelled"}).status_code == 400
+
+
+def test_waiting_list(client, receptionist, doctor, patient_id):
+    body = {"patient_id": patient_id, "doctor_email": DOCTOR_EMAIL, "note": "Wants the earliest slot"}
+    res = client.post("/waiting-list", headers=receptionist, json=body)
+    assert res.status_code == 201
+    entry_id = res.json()["id"]
+
+    assert client.post("/waiting-list", headers=receptionist, json=body).status_code == 409
+    assert client.post("/waiting-list", headers=doctor, json=body).status_code == 403
+
+    waiting = client.get("/waiting-list", headers=receptionist).json()
+    assert any(e["patient_id"] == patient_id for e in waiting)
+
+    url = f"/waiting-list/{entry_id}/status"
+    assert client.patch(url, headers=receptionist, json={"status": "booked"}).status_code == 200
+    assert client.patch(url, headers=receptionist, json={"status": "cancelled"}).status_code == 400

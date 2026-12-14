@@ -9,6 +9,7 @@ class AppointmentStatus(str, Enum):
     scheduled = "scheduled"
     completed = "completed"
     cancelled = "cancelled"
+    no_show = "no_show"
 
 
 class Appointment(Document):
