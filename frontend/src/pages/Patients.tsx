@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createPatient, listPatients } from '../api'
+import { countPatients, createPatient, listPatientsPage } from '../api'
 import type { Patient, PatientInput, User } from '../api'
 import { showToast } from '../toast'
+import PatientProfile from './PatientProfile'
 
 type Props = { token: string; user: User }
+
+const PAGE_SIZE = 10
 
 const emptyForm: PatientInput = {
   first_name: '',
@@ -21,7 +24,10 @@ const inputClass =
 
 export default function Patients({ token, user }: Props) {
   const [patients, setPatients] = useState<Patient[]>([])
+  const [total, setTotal] = useState(0)
   const [query, setQuery] = useState('')
+  const [gender, setGender] = useState<'' | 'male' | 'female'>('')
+  const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -31,16 +37,32 @@ export default function Patients({ token, user }: Props) {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+
   const canRegister = user.role === 'admin' || user.role === 'receptionist'
+
+  // A new search or filter starts again from the first page
+  useEffect(() => {
+    setPage(0)
+  }, [query, gender])
 
   useEffect(() => {
     let cancelled = false
     const timer = setTimeout(() => {
       setLoading(true)
-      listPatients(token, query)
-        .then((data) => {
+      Promise.all([
+        listPatientsPage(token, {
+          query,
+          gender,
+          skip: page * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        }),
+        countPatients(token, query, gender),
+      ])
+        .then(([list, count]) => {
           if (!cancelled) {
-            setPatients(data)
+            setPatients(list)
+            setTotal(count.total)
             setError('')
           }
         })
@@ -55,7 +77,7 @@ export default function Patients({ token, user }: Props) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, token, refresh])
+  }, [query, gender, page, token, refresh])
 
   function updateField<K extends keyof PatientInput>(key: K, value: PatientInput[K]) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -82,6 +104,25 @@ export default function Patients({ token, user }: Props) {
     }
   }
 
+  if (selectedId) {
+    return (
+      <PatientProfile
+        token={token}
+        user={user}
+        patientId={selectedId}
+        onBack={() => {
+          setSelectedId(null)
+          setRefresh((r) => r + 1)
+        }}
+      />
+    )
+  }
+
+  const from = total === 0 ? 0 : page * PAGE_SIZE + 1
+  const to = Math.min((page + 1) * PAGE_SIZE, total)
+  const hasPrev = page > 0
+  const hasNext = (page + 1) * PAGE_SIZE < total
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -89,7 +130,7 @@ export default function Patients({ token, user }: Props) {
         {canRegister && (
           <button
             onClick={() => setShowForm((s) => !s)}
-            className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white"
           >
             {showForm ? 'Close' : '+ Register patient'}
           </button>
@@ -153,7 +194,9 @@ export default function Patients({ token, user }: Props) {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Address (optional)</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">
+              Address (optional)
+            </label>
             <input
               className={inputClass}
               value={form.address ?? ''}
@@ -177,7 +220,7 @@ export default function Patients({ token, user }: Props) {
             <button
               type="submit"
               disabled={saving}
-              className="rounded bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded bg-blue-600 px-5 py-2 font-medium text-white disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save patient'}
             </button>
@@ -185,12 +228,24 @@ export default function Patients({ token, user }: Props) {
         </form>
       )}
 
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search by name, phone or patient ID..."
-        className="mb-4 w-full rounded border border-gray-300 bg-white px-3 py-2 focus:border-blue-500 focus:outline-none"
-      />
+      <div className="mb-4 flex flex-wrap gap-3">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name, phone or patient ID..."
+          className="min-w-0 flex-1 rounded border border-gray-300 bg-white px-3 py-2 focus:border-blue-500 focus:outline-none"
+        />
+        <select
+          value={gender}
+          onChange={(e) => setGender(e.target.value as '' | 'male' | 'female')}
+          aria-label="Filter by gender"
+          className="rounded border border-gray-300 bg-white px-3 py-2 focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">All genders</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
+      </div>
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
@@ -207,8 +262,19 @@ export default function Patients({ token, user }: Props) {
           </thead>
           <tbody>
             {patients.map((p) => (
-              <tr key={p.patient_id} className="border-b last:border-0">
-                <td className="px-4 py-3 font-mono text-blue-700">{p.patient_id}</td>
+              <tr
+                key={p.patient_id}
+                onClick={() => setSelectedId(p.patient_id)}
+                className="cursor-pointer border-b last:border-0 hover:bg-gray-50"
+              >
+                <td className="px-4 py-3">
+                  <button
+                    onClick={() => setSelectedId(p.patient_id)}
+                    className="font-mono text-blue-700 hover:underline"
+                  >
+                    {p.patient_id}
+                  </button>
+                </td>
                 <td className="px-4 py-3">
                   {p.first_name} {p.last_name}
                 </td>
@@ -220,14 +286,35 @@ export default function Patients({ token, user }: Props) {
             {!loading && patients.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-gray-500">
-                  {query ? 'No patients match your search.' : 'No patients yet. Register the first one with "+ Register patient".'}
+                  {query || gender
+                    ? 'No patients match your search.'
+                    : 'No patients yet. Register the first one with "+ Register patient".'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      {loading && <p className="mt-2 text-sm text-gray-500">Loading...</p>}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+        <span>{loading ? 'Loading...' : total === 0 ? '0 patients' : `${from}-${to} of ${total}`}</span>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setPage((p) => p - 1)}
+            disabled={!hasPrev}
+            className="rounded border border-gray-300 bg-white px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <button
+            onClick={() => setPage((p) => p + 1)}
+            disabled={!hasNext}
+            className="rounded border border-gray-300 bg-white px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

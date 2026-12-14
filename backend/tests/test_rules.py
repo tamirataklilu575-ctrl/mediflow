@@ -211,3 +211,59 @@ def test_admin_cannot_block_self(client, admin):
     me = client.get("/auth/me", headers=admin).json()
     res = client.patch(f"/users/{me['id']}/active", headers=admin, json={"is_active": False})
     assert res.status_code == 400
+    
+
+# ---------- Patient profile and medical history ----------
+
+def test_patient_update_rules(client, receptionist, doctor, patient_id):
+    url = f"/patients/{patient_id}"
+    res = client.patch(url, headers=receptionist, json={"address": "Bole, Addis Ababa"})
+    assert res.status_code == 200
+    assert res.json()["address"] == "Bole, Addis Ababa"
+    assert client.patch(url, headers=doctor, json={"address": "Somewhere"}).status_code == 403
+    assert client.patch(url, headers=receptionist, json={}).status_code == 400
+
+
+def test_patient_count_and_filter(client, receptionist):
+    res = client.get("/patients/count", headers=receptionist)
+    assert res.status_code == 200
+    assert res.json()["total"] >= 1
+
+    res = client.get("/patients?gender=female", headers=receptionist)
+    assert res.status_code == 200
+    assert all(p["gender"] == "female" for p in res.json())
+
+
+def test_medical_history_access(client, doctor, receptionist, admin, patient_id):
+    url = f"/patients/{patient_id}/medical-history"
+    body = {
+        "blood_group": "O+",
+        "allergies": ["Penicillin", " penicillin ", ""],
+        "chronic_conditions": ["Asthma"],
+    }
+    assert client.put(url, headers=receptionist, json=body).status_code == 403
+    assert client.put(url, headers=admin, json=body).status_code == 403
+
+    res = client.put(url, headers=doctor, json=body)
+    assert res.status_code == 200
+    assert res.json()["allergies"] == ["Penicillin"]  # blanks and duplicates removed
+
+    assert client.get(url, headers=receptionist).status_code == 403
+    assert client.get(url, headers=admin).status_code == 200
+
+
+def test_visits_hide_medical_content_from_receptionist(client, doctor, receptionist, patient_id):
+    client.post(
+        "/records",
+        headers=doctor,
+        json={
+            "patient_id": patient_id,
+            "chief_complaint": "Cough for 2 days",
+            "diagnosis": "Common cold",
+        },
+    )
+    url = f"/patients/{patient_id}/visits"
+    receptionist_kinds = {v["kind"] for v in client.get(url, headers=receptionist).json()}
+    doctor_kinds = {v["kind"] for v in client.get(url, headers=doctor).json()}
+    assert "record" not in receptionist_kinds
+    assert "record" in doctor_kinds

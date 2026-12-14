@@ -5,6 +5,7 @@ from app.core.config import settings
 from app.models.appointment import Appointment
 from app.models.audit_log import AuditLog
 from app.models.invoice import Invoice
+from app.models.medical_history import MedicalHistory
 from app.models.medical_record import MedicalRecord
 from app.models.patient import Patient
 from app.models.prescription import Prescription
@@ -23,6 +24,7 @@ async def init_db() -> None:
             Patient,
             Appointment,
             MedicalRecord,
+            MedicalHistory,
             Prescription,
             Invoice,
             AuditLog,

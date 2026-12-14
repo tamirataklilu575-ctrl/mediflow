@@ -10,6 +10,7 @@ from app.routers import (
     audit,
     auth,
     billing,
+    medical_history,
     medical_records,
     patients,
     prescriptions,
@@ -25,7 +26,7 @@ async def lifespan(app: FastAPI):
     await database.close_db()
 
 
-app = FastAPI(title="MediFlow API", version="0.9.0", lifespan=lifespan)
+app = FastAPI(title="MediFlow API", version="1.0.0", lifespan=lifespan)
 
 origins = [o.strip() for o in settings.allowed_origins.split(",") if o.strip()]
 
@@ -40,6 +41,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(patients.router)
+app.include_router(medical_history.router)
 app.include_router(appointments.router)
 app.include_router(medical_records.router)
 app.include_router(prescriptions.router)

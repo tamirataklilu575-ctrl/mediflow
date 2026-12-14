@@ -326,3 +326,95 @@ export function listAuditLogs(
   if (filters.email.trim()) params.set('user_email', filters.email.trim())
   return request<AuditEntry[]>(`/audit?${params.toString()}`, token)
 }
+
+export type PatientPatch = Partial<PatientInput>
+
+export function listPatientsPage(
+  token: string,
+  opts: { query: string; gender: string; skip: number; limit: number },
+): Promise<Patient[]> {
+  const params = new URLSearchParams({
+    skip: String(opts.skip),
+    limit: String(opts.limit),
+  })
+  if (opts.query.trim()) params.set('q', opts.query.trim())
+  if (opts.gender) params.set('gender', opts.gender)
+  return request<Patient[]>(`/patients?${params.toString()}`, token)
+}
+
+export function countPatients(
+  token: string,
+  query: string,
+  gender: string,
+): Promise<{ total: number }> {
+  const params = new URLSearchParams()
+  if (query.trim()) params.set('q', query.trim())
+  if (gender) params.set('gender', gender)
+  return request<{ total: number }>(`/patients/count?${params.toString()}`, token)
+}
+
+export function getPatient(token: string, patientId: string): Promise<Patient> {
+  return request<Patient>(`/patients/${encodeURIComponent(patientId)}`, token)
+}
+
+export function updatePatient(
+  token: string,
+  patientId: string,
+  data: PatientPatch,
+): Promise<Patient> {
+  return request<Patient>(`/patients/${encodeURIComponent(patientId)}`, token, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}
+
+export type MedicalHistory = {
+  blood_group: string | null
+  allergies: string[]
+  chronic_conditions: string[]
+  past_surgeries: string[]
+  family_history: string | null
+  notes: string | null
+  updated_by: string | null
+  updated_at: string | null
+}
+
+export type MedicalHistoryInput = {
+  blood_group: string | null
+  allergies: string[]
+  chronic_conditions: string[]
+  past_surgeries: string[]
+  family_history: string | null
+  notes: string | null
+}
+
+export function getMedicalHistory(token: string, patientId: string): Promise<MedicalHistory> {
+  return request<MedicalHistory>(
+    `/patients/${encodeURIComponent(patientId)}/medical-history`,
+    token,
+  )
+}
+
+export function saveMedicalHistory(
+  token: string,
+  patientId: string,
+  data: MedicalHistoryInput,
+): Promise<MedicalHistory> {
+  return request<MedicalHistory>(
+    `/patients/${encodeURIComponent(patientId)}/medical-history`,
+    token,
+    { method: 'PUT', body: JSON.stringify(data) },
+  )
+}
+
+export type Visit = {
+  kind: 'appointment' | 'record'
+  when: string
+  doctor_email: string
+  status: string | null
+  summary: string | null
+}
+
+export function getVisits(token: string, patientId: string): Promise<Visit[]> {
+  return request<Visit[]>(`/patients/${encodeURIComponent(patientId)}/visits`, token)
+}
