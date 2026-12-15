@@ -1,18 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 
 from app.core import database
+from app.core.audit import audit
 from app.core.config import settings
+from app.core.money import to_birr, to_santim
 from app.deps import require_roles
-from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, Payment
+from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, PaymentMethod
 from app.models.patient import Patient
 from app.models.user import Role, User
 from app.schemas.invoice import (
     InvoiceCreate,
     InvoiceOut,
-    ItemIn,
+    ItemOut,
     PaymentCreate,
     PaymentOut,
+    RefundCreate,
 )
 
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -22,18 +27,41 @@ ADMIN_ONLY = require_roles(Role.admin)
 
 
 def to_out(inv: Invoice) -> InvoiceOut:
+    refunded = sum(p.amount_santim for p in inv.payments if p.kind == "refund")
     return InvoiceOut(
         id=str(inv.id),
         invoice_number=inv.invoice_number,
         patient_id=inv.patient_id,
-        items=[ItemIn(**i.model_dump()) for i in inv.items],
-        total=inv.total,
-        paid_amount=inv.paid_amount,
-        balance=round(inv.total - inv.paid_amount, 2),
+        items=[
+            ItemOut(
+                description=i.description,
+                quantity=i.quantity,
+                unit_price=to_birr(i.unit_price_santim),
+            )
+            for i in inv.items
+        ],
+        total=to_birr(inv.total_santim),
+        paid_amount=to_birr(inv.paid_santim),
+        refunded_amount=to_birr(refunded),
+        balance=to_birr(inv.total_santim - inv.paid_santim),
         status=inv.status,
-        payments=[PaymentOut(**p.model_dump()) for p in inv.payments],
+        payments=[
+            PaymentOut(
+                amount=to_birr(p.amount_santim),
+                method=p.method,
+                received_by=p.received_by,
+                paid_at=p.paid_at,
+                kind=p.kind,
+                reason=p.reason,
+            )
+            for p in inv.payments
+        ],
         created_at=inv.created_at,
     )
+
+
+def invoices_collection():
+    return database.client[settings.mongodb_db_name]["invoices"]
 
 
 async def next_invoice_number() -> str:
@@ -54,24 +82,107 @@ async def get_invoice_or_404(invoice_number: str) -> Invoice:
     return invoice
 
 
+async def apply_line(
+    invoice: Invoice,
+    amount_santim: int,
+    method: PaymentMethod,
+    user: User,
+    kind: str,
+    reason: str | None = None,
+) -> bool:
+    """Adds a payment or a refund in ONE database step.
+
+    The checks live inside the update itself, so two requests at the same time
+    can never push the invoice past its total or below zero.
+    """
+    entry = {
+        "amount_santim": amount_santim,
+        "method": method.value,
+        "received_by": user.email,
+        "paid_at": datetime.now(timezone.utc),
+        "kind": kind,
+        "reason": reason,
+    }
+    if kind == "payment":
+        sign = 1
+        guard = {
+            "status": {"$in": ["unpaid", "partial"]},
+            "$expr": {"$lte": [{"$add": ["$paid_santim", amount_santim]}, "$total_santim"]},
+        }
+    else:
+        sign = -1
+        guard = {
+            "status": {"$in": ["partial", "paid"]},
+            "paid_santim": {"$gte": amount_santim},
+        }
+
+    updated = await invoices_collection().find_one_and_update(
+        {"_id": invoice.id, **guard},
+        [
+            {
+                "$set": {
+                    "paid_santim": {"$add": ["$paid_santim", sign * amount_santim]},
+                    "payments": {"$concatArrays": ["$payments", [entry]]},
+                }
+            },
+            {
+                "$set": {
+                    "status": {
+                        "$cond": [
+                            {"$gte": ["$paid_santim", "$total_santim"]},
+                            "paid",
+                            {"$cond": [{"$gt": ["$paid_santim", 0]}, "partial", "unpaid"]},
+                        ]
+                    }
+                }
+            },
+        ],
+        return_document=ReturnDocument.AFTER,
+    )
+    return updated is not None
+
+
 @router.post("/invoices", response_model=InvoiceOut, status_code=201)
 async def create_invoice(data: InvoiceCreate, user: User = Depends(CAN_BILL)):
     patient = await Patient.find_one(Patient.patient_id == data.patient_id.upper())
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
-    items = [InvoiceItem(**i.model_dump()) for i in data.items]
-    total = round(sum(i.quantity * i.unit_price for i in items), 2)  # server calculates
+    items = [
+        InvoiceItem(
+            description=i.description.strip(),
+            quantity=i.quantity,
+            unit_price_santim=to_santim(i.unit_price),
+        )
+        for i in data.items
+    ]
+    total = sum(i.quantity * i.unit_price_santim for i in items)  # the server calculates
 
     invoice = Invoice(
         invoice_number=await next_invoice_number(),
         patient_id=patient.patient_id,
         items=items,
-        total=total,
+        total_santim=total,
         created_by=user.email,
     )
     await invoice.insert()
+    await audit(user.email, "invoice_created", "invoice", invoice.invoice_number, patient.patient_id)
     return to_out(invoice)
+
+
+@router.get("/invoices", response_model=list[InvoiceOut])
+async def list_invoices(
+    status: InvoiceStatus | None = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    _user: User = Depends(CAN_BILL),
+):
+    """Newest first. Use status=unpaid or status=partial to see who still owes money."""
+    conditions = [Invoice.status == status] if status else []
+    invoices = (
+        await Invoice.find(*conditions).sort("-created_at").skip(skip).limit(limit).to_list()
+    )
+    return [to_out(i) for i in invoices]
 
 
 @router.get("/invoices/patient/{patient_id}", response_model=list[InvoiceOut])
@@ -94,37 +205,54 @@ async def add_payment(
     invoice_number: str, data: PaymentCreate, user: User = Depends(CAN_BILL)
 ):
     invoice = await get_invoice_or_404(invoice_number)
+    amount = to_santim(data.amount)
 
-    if invoice.status in (InvoiceStatus.paid, InvoiceStatus.cancelled):
-        raise HTTPException(status_code=400, detail=f"Invoice is already {invoice.status.value}")
-
-    balance = round(invoice.total - invoice.paid_amount, 2)
-    if data.amount > balance:
+    if not await apply_line(invoice, amount, data.method, user, "payment"):
+        fresh = await get_invoice_or_404(invoice_number)
+        if fresh.status in (InvoiceStatus.paid, InvoiceStatus.cancelled):
+            raise HTTPException(status_code=400, detail=f"Invoice is already {fresh.status.value}")
+        balance = to_birr(fresh.total_santim - fresh.paid_santim)
         raise HTTPException(
             status_code=400, detail=f"Payment is more than the balance ({balance})"
         )
 
-    invoice.payments.append(
-        Payment(amount=data.amount, method=data.method, received_by=user.email)
-    )
-    invoice.paid_amount = round(invoice.paid_amount + data.amount, 2)
-    invoice.status = (
-        InvoiceStatus.paid
-        if invoice.paid_amount >= invoice.total
-        else InvoiceStatus.partial
-    )
-    await invoice.save()
-    return to_out(invoice)
+    await audit(user.email, "payment_recorded", "invoice", invoice.invoice_number, invoice.patient_id)
+    return to_out(await get_invoice_or_404(invoice_number))
+
+
+@router.post("/invoices/{invoice_number}/refunds", response_model=InvoiceOut)
+async def add_refund(
+    invoice_number: str, data: RefundCreate, user: User = Depends(ADMIN_ONLY)
+):
+    """Admin only. A refund never deletes a payment; it is added as a new line."""
+    invoice = await get_invoice_or_404(invoice_number)
+    amount = to_santim(data.amount)
+
+    if not await apply_line(invoice, amount, data.method, user, "refund", data.reason.strip()):
+        fresh = await get_invoice_or_404(invoice_number)
+        if fresh.status in (InvoiceStatus.unpaid, InvoiceStatus.cancelled):
+            raise HTTPException(status_code=400, detail="Nothing has been paid on this invoice")
+        paid = to_birr(fresh.paid_santim)
+        raise HTTPException(
+            status_code=400, detail=f"Refund is more than the amount paid ({paid})"
+        )
+
+    await audit(user.email, "refund_recorded", "invoice", invoice.invoice_number, invoice.patient_id)
+    return to_out(await get_invoice_or_404(invoice_number))
 
 
 @router.patch("/invoices/{invoice_number}/cancel", response_model=InvoiceOut)
-async def cancel_invoice(invoice_number: str, _admin: User = Depends(ADMIN_ONLY)):
+async def cancel_invoice(invoice_number: str, user: User = Depends(ADMIN_ONLY)):
     invoice = await get_invoice_or_404(invoice_number)
-    if invoice.paid_amount > 0:
-        raise HTTPException(status_code=400, detail="Cannot cancel an invoice that has payments")
-    if invoice.status == InvoiceStatus.cancelled:
-        raise HTTPException(status_code=400, detail="Invoice is already cancelled")
-
-    invoice.status = InvoiceStatus.cancelled
-    await invoice.save()
-    return to_out(invoice)
+    updated = await invoices_collection().find_one_and_update(
+        {"_id": invoice.id, "status": "unpaid", "payments.0": {"$exists": False}},
+        {"$set": {"status": "cancelled"}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Only an invoice with no payments can be cancelled. Use a refund instead.",
+        )
+    await audit(user.email, "invoice_cancelled", "invoice", invoice.invoice_number, invoice.patient_id)
+    return to_out(await get_invoice_or_404(invoice_number))

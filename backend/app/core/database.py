@@ -12,6 +12,7 @@ from app.models.patient import Patient
 from app.models.prescription import Prescription
 from app.models.user import User
 from app.models.waiting_entry import WaitingEntry
+from app.models.expense import Expense
 
 client: AsyncIOMotorClient | None = None
 
@@ -31,6 +32,7 @@ async def init_db() -> None:
             MedicalHistory,
             Prescription,
             Invoice,
+            Expense,
             AuditLog,
         ],
     )

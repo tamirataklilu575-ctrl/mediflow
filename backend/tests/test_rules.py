@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from tests.conftest import DOCTOR_EMAIL, create_staff
+from app.core.clinic_time import clinic_now
 def future(days, hour, minute=0):
     d = datetime.now() + timedelta(days=days)
     return d.replace(hour=hour, minute=minute, second=0, microsecond=0).isoformat()
@@ -414,3 +415,105 @@ def test_emr_fields_and_print_log(client, doctor, receptionist, admin, patient_i
     # a cancelled prescription cannot be printed
     assert client.patch(f"/prescriptions/{rx.json()['id']}/cancel", headers=doctor).status_code == 200
     assert client.post(url, headers=doctor).status_code == 400
+    
+
+# ---------- Money in santim, refunds, expenses and monthly report ----------
+
+def test_money_is_exact_to_the_santim(client, receptionist, patient_id):
+    item = {"description": "Lab test", "quantity": 3, "unit_price": 150.55}
+    res = client.post(
+        "/billing/invoices", headers=receptionist, json={"patient_id": patient_id, "items": [item]}
+    )
+    assert res.status_code == 201
+    assert res.json()["total"] == 451.65  # 3 x 150.55, with no rounding error
+
+    too_precise = {**item, "unit_price": 1.005}  # a fraction of a santim
+    res = client.post(
+        "/billing/invoices",
+        headers=receptionist,
+        json={"patient_id": patient_id, "items": [too_precise]},
+    )
+    assert res.status_code == 422
+
+
+def test_refund_rules(client, admin, receptionist, patient_id):
+    res = client.post(
+        "/billing/invoices",
+        headers=receptionist,
+        json={
+            "patient_id": patient_id,
+            "items": [{"description": "X-ray", "quantity": 1, "unit_price": 400}],
+        },
+    )
+    number = res.json()["invoice_number"]
+    pay = f"/billing/invoices/{number}/payments"
+    refund = f"/billing/invoices/{number}/refunds"
+    body = {"amount": 100, "method": "cash", "reason": "Wrong item"}
+
+    # nothing is paid yet
+    assert client.post(refund, headers=admin, json=body).status_code == 400
+
+    res = client.post(pay, headers=receptionist, json={"amount": 400, "method": "cash"})
+    assert res.json()["status"] == "paid"
+
+    assert client.post(refund, headers=receptionist, json=body).status_code == 403
+    assert client.post(refund, headers=admin, json={**body, "reason": ""}).status_code == 422
+    assert client.post(refund, headers=admin, json={**body, "amount": 500}).status_code == 400
+
+    res = client.post(refund, headers=admin, json=body)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["paid_amount"] == 300
+    assert data["refunded_amount"] == 100
+    assert data["balance"] == 100
+    assert data["status"] == "partial"
+    assert data["payments"][-1]["kind"] == "refund"
+    assert len(data["payments"]) == 2  # the first payment is still there
+
+    # the money can be collected again
+    res = client.post(pay, headers=receptionist, json={"amount": 100, "method": "cash"})
+    assert res.json()["status"] == "paid"
+
+    # an invoice that has payments cannot be cancelled
+    assert client.patch(f"/billing/invoices/{number}/cancel", headers=admin).status_code == 400
+
+    # unpaid / partial list
+    assert client.get("/billing/invoices?status=unpaid", headers=receptionist).status_code == 200
+
+
+def test_expenses_and_monthly_report(client, admin, receptionist, doctor):
+    today = clinic_now().date()
+    body = {
+        "description": "Gloves and masks",
+        "category": "supplies",
+        "amount": 1250.50,
+        "spent_on": today.isoformat(),
+    }
+    assert client.post("/expenses", headers=receptionist, json=body).status_code == 403
+    assert client.get("/expenses", headers=receptionist).status_code == 403
+    future = {**body, "spent_on": (today + timedelta(days=2)).isoformat()}
+    assert client.post("/expenses", headers=admin, json=future).status_code == 422
+
+    before = client.get("/reports/monthly", headers=admin).json()
+
+    res = client.post("/expenses", headers=admin, json=body)
+    assert res.status_code == 201
+    expense_id = res.json()["id"]
+
+    after = client.get("/reports/monthly", headers=admin).json()
+    assert round(after["expenses_total"] - before["expenses_total"], 2) == 1250.50
+    assert after["expenses_by_category"]["supplies"] >= 1250.50
+    assert abs(after["net_revenue"] - (after["collected"] - after["refunded"])) < 0.005
+    assert abs(after["profit"] - (after["net_revenue"] - after["expenses_total"])) < 0.005
+    assert after["collected"] > 0
+    assert len(after["daily"]) >= 28
+
+    assert client.get("/reports/monthly", headers=doctor).status_code == 403
+
+    # a void expense stays in the records but leaves the totals
+    void = f"/expenses/{expense_id}/void"
+    assert client.patch(void, headers=admin, json={"reason": ""}).status_code == 422
+    assert client.patch(void, headers=admin, json={"reason": "Entered twice"}).status_code == 200
+    assert client.patch(void, headers=admin, json={"reason": "Again"}).status_code == 400
+    final = client.get("/reports/monthly", headers=admin).json()
+    assert round(final["expenses_total"] - before["expenses_total"], 2) == 0

@@ -10,6 +10,7 @@ from app.routers import (
     audit,
     auth,
     billing,
+    expenses, 
     medical_history,
     medical_records,
     patients,
@@ -50,6 +51,7 @@ app.include_router(waiting_list.router)
 app.include_router(medical_records.router)
 app.include_router(prescriptions.router)
 app.include_router(billing.router)
+app.include_router(expenses.router)
 app.include_router(reports.router)
 app.include_router(audit.router)
 
