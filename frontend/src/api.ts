@@ -143,10 +143,16 @@ export type MedicalRecord = {
   doctor_email: string
   appointment_id: string | null
   chief_complaint: string
+  symptoms: string[]
   diagnosis: string
+  clinical_notes: string | null
   treatment_notes: string | null
   blood_pressure: string | null
   temperature_c: number | null
+  pulse_bpm: number | null
+  respiratory_rate: number | null
+  oxygen_saturation: number | null
+  height_cm: number | null
   weight_kg: number | null
   created_at: string
 }
@@ -154,10 +160,16 @@ export type MedicalRecord = {
 export type RecordInput = {
   patient_id: string
   chief_complaint: string
+  symptoms: string[]
   diagnosis: string
+  clinical_notes: string | null
   treatment_notes: string | null
   blood_pressure: string | null
   temperature_c: number | null
+  pulse_bpm: number | null
+  respiratory_rate: number | null
+  oxygen_saturation: number | null
+  height_cm: number | null
   weight_kg: number | null
 }
 
@@ -510,5 +522,11 @@ export function setWaitingStatus(
   return request<WaitingEntry>(`/waiting-list/${id}/status`, token, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  })
+}
+
+export function logPrescriptionPrint(token: string, id: string): Promise<{ logged: boolean }> {
+  return request<{ logged: boolean }>(`/prescriptions/${id}/print`, token, {
+    method: 'POST',
   })
 }

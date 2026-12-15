@@ -365,3 +365,52 @@ def test_waiting_list(client, receptionist, doctor, patient_id):
     url = f"/waiting-list/{entry_id}/status"
     assert client.patch(url, headers=receptionist, json={"status": "booked"}).status_code == 200
     assert client.patch(url, headers=receptionist, json={"status": "cancelled"}).status_code == 400
+    
+
+# ---------- EMR fields and printing ----------
+
+def test_emr_fields_and_print_log(client, doctor, receptionist, admin, patient_id):
+    body = {
+        "patient_id": patient_id,
+        "chief_complaint": "Fever and cough",
+        "diagnosis": "Viral infection",
+        "symptoms": ["Fever", " fever ", "Cough", ""],
+        "clinical_notes": "Throat red, chest clear",
+        "blood_pressure": "118/76",
+        "pulse_bpm": 88,
+        "respiratory_rate": 18,
+        "oxygen_saturation": 97,
+        "height_cm": 172,
+        "weight_kg": 70,
+    }
+    res = client.post("/records", headers=doctor, json=body)
+    assert res.status_code == 201
+    data = res.json()
+    assert data["symptoms"] == ["Fever", "Cough"]  # blanks and duplicates removed
+    assert data["pulse_bpm"] == 88
+
+    # impossible values are rejected
+    assert client.post("/records", headers=doctor, json={**body, "oxygen_saturation": 150}).status_code == 422
+    assert client.post("/records", headers=doctor, json={**body, "pulse_bpm": 5}).status_code == 422
+
+    item = {
+        "medication_name": "Paracetamol",
+        "dosage": "500mg",
+        "frequency": "3 times a day",
+        "duration_days": 3,
+    }
+    rx = client.post(
+        "/prescriptions",
+        headers=doctor,
+        json={"patient_id": patient_id, "record_id": data["id"], "items": [item]},
+    )
+    assert rx.status_code == 201
+    url = f"/prescriptions/{rx.json()['id']}/print"
+
+    assert client.post(url, headers=receptionist).status_code == 403
+    assert client.post(url, headers=doctor).status_code == 200
+    assert client.post(url, headers=admin).status_code == 200
+
+    # a cancelled prescription cannot be printed
+    assert client.patch(f"/prescriptions/{rx.json()['id']}/cancel", headers=doctor).status_code == 200
+    assert client.post(url, headers=doctor).status_code == 400

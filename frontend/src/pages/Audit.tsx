@@ -9,12 +9,27 @@ const PAGE_SIZE = 50
 const ACTIONS = [
   'login_success',
   'login_failed',
+  'patient_registered',
+  'patient_updated',
+  'visits_viewed',
+  'medical_history_viewed',
+  'medical_history_updated',
   'records_viewed',
   'record_created',
   'record_updated',
   'prescriptions_viewed',
   'prescription_created',
   'prescription_cancelled',
+  'prescription_printed',
+  'appointment_booked',
+  'appointment_rescheduled',
+  'appointment_completed',
+  'appointment_cancelled',
+  'appointment_no_show',
+  'schedule_updated',
+  'waiting_list_added',
+  'waiting_list_booked',
+  'waiting_list_cancelled',
 ]
 
 const actionStyle = (action: string) => {

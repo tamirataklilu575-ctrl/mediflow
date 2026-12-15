@@ -89,3 +89,21 @@ async def cancel_prescription(
         prescription.patient_id,
     )
     return to_out(prescription)
+
+
+@router.post("/{prescription_id}/print")
+async def log_print(prescription_id: PydanticObjectId, user: User = Depends(CAN_READ)):
+    """Writes to the audit log that a prescription is being printed."""
+    prescription = await Prescription.get(prescription_id)
+    if not prescription:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+    if prescription.status != PrescriptionStatus.active:
+        raise HTTPException(status_code=400, detail="Only active prescriptions can be printed")
+    await audit(
+        user.email,
+        "prescription_printed",
+        "prescription",
+        str(prescription.id),
+        prescription.patient_id,
+    )
+    return {"logged": True}
