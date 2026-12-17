@@ -609,3 +609,32 @@ export type MonthlySummary = {
 export function getMonthlySummary(token: string, month: string): Promise<MonthlySummary> {
   return request<MonthlySummary>(`/reports/monthly?month=${month}`, token)
 }
+
+export type ScheduleItem = {
+  id: string
+  start_time: string
+  end_time: string
+  patient_id: string
+  patient_name: string | null
+  doctor_email: string
+  reason: string | null
+  status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
+}
+
+export type DayCount = { day: string; count: number }
+
+export type Dashboard = {
+  day: string
+  role: 'admin' | 'doctor' | 'receptionist'
+  appointments: Record<string, number>
+  schedule: ScheduleItem[]
+  week: DayCount[]
+  patients_registered_today: number | null
+  waiting_count: number | null
+  outstanding_balance: number | null
+  net_revenue_today: number | null
+}
+
+export function getDashboard(token: string): Promise<Dashboard> {
+  return request<Dashboard>('/dashboard', token)
+}

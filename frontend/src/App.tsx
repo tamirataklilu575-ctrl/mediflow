@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
 import Patients from './pages/Patients'
 import Appointments from './pages/Appointments'
 import Schedules from './pages/Schedules'
@@ -17,6 +18,7 @@ import { getMe } from './api'
 import type { User } from './api'
 
 type Page =
+  | 'dashboard'
   | 'patients'
   | 'appointments'
   | 'schedules'
@@ -33,7 +35,7 @@ export default function App() {
     localStorage.getItem('token'),
   )
   const [user, setUser] = useState<User | null>(null)
-  const [page, setPage] = useState<Page>('patients')
+  const [page, setPage] = useState<Page>('dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function App() {
     localStorage.removeItem('token')
     setToken(null)
     setUser(null)
-    setPage('patients')
+    setPage('dashboard')
     setMenuOpen(false)
   }
 
@@ -96,6 +98,7 @@ export default function App() {
   const canSeeWaiting = isAdmin || isReception
 
   const tabs: { id: Page; label: string }[] = [
+    { id: 'dashboard', label: 'Dashboard' },
     { id: 'patients', label: 'Patients' },
     { id: 'appointments', label: 'Appointments' },
     ...(canSeeSchedules ? [{ id: 'schedules' as Page, label: 'Schedules' }] : []),
@@ -179,6 +182,7 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
         <div key={page} className="page-enter">
+          {page === 'dashboard' && <Dashboard token={token} user={user} onGo={go} />}
           {page === 'patients' && <Patients token={token} user={user} />}
           {page === 'appointments' && <Appointments token={token} user={user} />}
           {page === 'schedules' && canSeeSchedules && <Schedules token={token} user={user} />}

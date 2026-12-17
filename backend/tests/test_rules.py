@@ -517,3 +517,25 @@ def test_expenses_and_monthly_report(client, admin, receptionist, doctor):
     assert client.patch(void, headers=admin, json={"reason": "Again"}).status_code == 400
     final = client.get("/reports/monthly", headers=admin).json()
     assert round(final["expenses_total"] - before["expenses_total"], 2) == 0
+    
+
+# ---------- Dashboard ----------
+
+def test_dashboard_is_role_aware(client, admin, receptionist, doctor):
+    assert client.get("/dashboard").status_code == 401
+
+    data = client.get("/dashboard", headers=admin).json()
+    assert len(data["week"]) == 7
+    assert data["net_revenue_today"] is not None
+    assert data["outstanding_balance"] is not None
+
+    reception = client.get("/dashboard", headers=receptionist).json()
+    assert reception["waiting_count"] is not None
+    assert reception["outstanding_balance"] is not None
+    assert reception["net_revenue_today"] is None  # a receptionist never sees revenue
+
+    mine = client.get("/dashboard", headers=doctor).json()
+    assert mine["net_revenue_today"] is None
+    assert mine["outstanding_balance"] is None
+    assert mine["patients_registered_today"] is None
+    assert all(item["doctor_email"] == DOCTOR_EMAIL for item in mine["schedule"])

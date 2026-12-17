@@ -10,6 +10,7 @@ from app.routers import (
     audit,
     auth,
     billing,
+    dashboard,
     expenses, 
     medical_history,
     medical_records,
@@ -42,6 +43,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(dashboard.router)
 app.include_router(users.router)
 app.include_router(patients.router)
 app.include_router(medical_history.router)
