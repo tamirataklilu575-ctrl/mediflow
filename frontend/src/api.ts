@@ -233,6 +233,8 @@ export type Payment = {
   method: PaymentMethod
   received_by: string
   paid_at: string
+  kind: 'payment' | 'refund'
+  reason: string | null
 }
 
 export type Invoice = {
@@ -242,6 +244,7 @@ export type Invoice = {
   items: InvoiceItem[]
   total: number
   paid_amount: number
+  refunded_amount: number
   balance: number
   status: 'unpaid' | 'partial' | 'paid' | 'cancelled'
   payments: Payment[]
@@ -286,6 +289,9 @@ export type DailySummary = {
   invoices_created: number
   total_billed: number
   payments_received: number
+  refunds_total: number
+  net_revenue: number
+  expenses_total: number
   payments_by_method: Record<string, number>
   outstanding_balance: number
 }
@@ -529,4 +535,77 @@ export function logPrescriptionPrint(token: string, id: string): Promise<{ logge
   return request<{ logged: boolean }>(`/prescriptions/${id}/print`, token, {
     method: 'POST',
   })
+}
+
+export function listInvoices(token: string, status: 'unpaid' | 'partial'): Promise<Invoice[]> {
+  return request<Invoice[]>(`/billing/invoices?status=${status}&limit=100`, token)
+}
+
+export function addRefund(
+  token: string,
+  invoiceNumber: string,
+  data: { amount: number; method: PaymentMethod; reason: string },
+): Promise<Invoice> {
+  return request<Invoice>(`/billing/invoices/${invoiceNumber}/refunds`, token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export type Expense = {
+  id: string
+  description: string
+  category: string
+  amount: number
+  spent_on: string
+  recorded_by: string
+  voided: boolean
+  void_reason: string | null
+}
+
+export function listExpenses(token: string, month: string): Promise<Expense[]> {
+  return request<Expense[]>(`/expenses?month=${month}`, token)
+}
+
+export function addExpense(
+  token: string,
+  data: { description: string; category: string; amount: number; spent_on: string },
+): Promise<Expense> {
+  return request<Expense>('/expenses', token, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function voidExpense(token: string, id: string, reason: string): Promise<Expense> {
+  return request<Expense>(`/expenses/${id}/void`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export type DayPoint = {
+  day: string
+  collected: number
+  refunded: number
+  expenses: number
+}
+
+export type MonthlySummary = {
+  month: string
+  invoices_created: number
+  total_billed: number
+  collected: number
+  refunded: number
+  net_revenue: number
+  expenses_total: number
+  profit: number
+  payments_by_method: Record<string, number>
+  expenses_by_category: Record<string, number>
+  outstanding_balance: number
+  daily: DayPoint[]
+}
+
+export function getMonthlySummary(token: string, month: string): Promise<MonthlySummary> {
+  return request<MonthlySummary>(`/reports/monthly?month=${month}`, token)
 }

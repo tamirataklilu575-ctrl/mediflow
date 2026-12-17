@@ -30,6 +30,12 @@ const ACTIONS = [
   'waiting_list_added',
   'waiting_list_booked',
   'waiting_list_cancelled',
+  'invoice_created',
+  'invoice_cancelled',
+  'payment_recorded',
+  'refund_recorded',
+  'expense_recorded',
+  'expense_voided',
 ]
 
 const actionStyle = (action: string) => {
