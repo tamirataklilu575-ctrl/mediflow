@@ -70,7 +70,13 @@ export async function login(email: string, password: string): Promise<string> {
     body,
   })
   if (!res.ok) {
-    throw new Error(res.status === 401 ? 'Incorrect email or password' : 'Server error')
+      throw new Error(
+      res.status === 401
+        ? 'Incorrect email or password'
+        : res.status === 429
+          ? 'Too many failed attempts. Try again in 15 minutes.'
+          : 'Server error',
+    )
   }
   const data = await res.json()
   return data.access_token

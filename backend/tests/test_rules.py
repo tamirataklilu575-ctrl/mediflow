@@ -539,3 +539,27 @@ def test_dashboard_is_role_aware(client, admin, receptionist, doctor):
     assert mine["outstanding_balance"] is None
     assert mine["patients_registered_today"] is None
     assert all(item["doctor_email"] == DOCTOR_EMAIL for item in mine["schedule"])
+    
+
+# ---------- Login lockout ----------
+
+def test_login_lockout_after_five_wrong_passwords(client, admin):
+    res = client.post(
+        "/users",
+        headers=admin,
+        json={
+            "email": "lock@test.com",
+            "full_name": "Lock Test",
+            "password": "TempPass123",
+            "role": "receptionist",
+        },
+    )
+    assert res.status_code == 201
+
+    wrong = {"username": "lock@test.com", "password": "wrong-password"}
+    for _ in range(5):
+        assert client.post("/auth/login", data=wrong).status_code == 401
+
+    # even the correct password is refused while the account is locked
+    right = {"username": "lock@test.com", "password": "TempPass123"}
+    assert client.post("/auth/login", data=right).status_code == 429

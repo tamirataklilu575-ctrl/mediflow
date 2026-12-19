@@ -97,7 +97,7 @@ export function writePrescription(w: Window, p: Prescription, patient: Patient) 
     </div>
   </div>
 
-  <div class="demo">Demo system with made-up data. This is not a valid medical document.</div>
+  <div class="demo">Valid only with the doctor's signature and stamp.</div>
 </body>
 </html>`
 

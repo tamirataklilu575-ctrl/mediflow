@@ -85,7 +85,7 @@ export default function Login({ onLoggedIn }: Props) {
             </p>
           </div>
 
-          <p className="text-sm text-white/50">Demo system. Use made-up patient data only.</p>
+                    <p className="text-sm text-white/50">Authorized staff only. Your activity is recorded.</p>
         </div>
       </div>
 

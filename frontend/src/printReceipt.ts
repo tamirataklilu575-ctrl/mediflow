@@ -95,7 +95,7 @@ export function writeReceipt(w: Window, inv: Invoice, patient: Patient) {
     <div class="strong"><span>Balance</span><span>${money(inv.balance)} ETB</span></div>
   </div>
 
-  <div class="demo">Demo system with made-up data. This is not a valid receipt.</div>
+  <div class="demo">Thank you. Please keep this receipt.</div>
 </body>
 </html>`
 

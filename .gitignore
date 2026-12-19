@@ -8,3 +8,5 @@ node_modules/
 dist/
 .vscode/
 .DS_Store
+backend/backups/
+*.json.gz
